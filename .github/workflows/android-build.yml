@@ -53,6 +53,12 @@ jobs:
             echo "has_keystore=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: 🛑 Проверка секретов для Release
+        if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore != 'true' }}
+        run: |
+          echo "::error::Выбран build_type=release, но keystore не подготовлен. Проверьте секреты ANDROID_KEYSTORE_BASE64 / KEYSTORE_BASE64 и пароли."
+          exit 1
+
       - name: 🔨 Сборка Release (APK и AAB)
         if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore == 'true' }}
         working-directory: ./android
@@ -66,19 +72,26 @@ jobs:
           ./gradlew assembleRelease bundleRelease --no-daemon
 
       - name: 🔨 Сборка Debug (Fallback / Тест)
-        if: ${{ inputs.build_type == 'debug' || steps.keystore_check.outputs.has_keystore != 'true' }}
+        if: ${{ inputs.build_type == 'debug' }}
         working-directory: ./android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: 📤 Загрузка готового APK
+      - name: 📤 Загрузка готового APK (Release)
+        if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: app-apk
-          path: |
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/apk/debug/*.apk
+          name: app-apk-release
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: 📤 Загрузка готового APK (Debug)
+        if: ${{ inputs.build_type == 'debug' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-apk-debug
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: 📤 Загрузка готового AAB (для Google Play)

@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Synth Wave Defense</string>
     <string name="title_activity_main">Synth Wave Defense</string>
-    <string name="package_name">io.github.synthwave.defense</string>
-    <string name="custom_url_scheme">io.github.synthwave.defense</string>
+    <string name="package_name">com.snowyslopes.synthwavedefense</string>
+    <string name="custom_url_scheme">com.snowyslopes.synthwavedefense</string>
 </resources>

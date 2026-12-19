@@ -1,4 +1,4 @@
-package io.github.synthwave.defense;
+package com.snowyslopes.synthwavedefense;
 
 import android.content.Context;
 import android.content.SharedPreferences;
