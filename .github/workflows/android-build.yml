@@ -38,7 +38,7 @@ jobs:
           java-version: '21'
 
       - name: 📦 Установка зависимостей
-        run: npm install
+        run: npm ci
 
       - name: 🔄 Синхронизация Capacitor
         run: npx cap sync android
@@ -46,28 +46,36 @@ jobs:
       - name: 🔑 Подготовка релизного Keystore
         id: keystore_check
         run: |
+          KEY_PATH="android/app/release.keystore"
+          rm -f "$KEY_PATH"
           if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > android/app/release.keystore
-            echo "has_keystore=true" >> $GITHUB_OUTPUT
+            echo "$KEY_B64" | base64 -d > "$KEY_PATH"
+            if [ ! -s "$KEY_PATH" ]; then
+              echo "::error::Декодированный keystore пуст. Проверьте секрет ANDROID_KEYSTORE_BASE64 / KEYSTORE_BASE64."
+              rm -f "$KEY_PATH"
+              exit 1
+            fi
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_keystore=false" >> $GITHUB_OUTPUT
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 🛑 Проверка секретов для Release
-        if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore != 'true' }}
+        if: ${{ inputs.build_type == 'release' && (steps.keystore_check.outputs.has_keystore != 'true' || env.KEY_STORE_PASS == '' || env.KEY_ALIAS_VAL == '' || env.KEY_PASS_VAL == '') }}
         run: |
-          echo "::error::Выбран build_type=release, но keystore не подготовлен. Проверьте секреты ANDROID_KEYSTORE_BASE64 / KEYSTORE_BASE64 и пароли."
+          echo "::error::Выбран build_type=release, но не заданы keystore или пароли/alias."
           exit 1
 
       - name: 🔨 Сборка Release (APK и AAB)
         if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore == 'true' }}
         working-directory: ./android
         env:
-          KEYSTORE_FILE: release.keystore
+          KEYSTORE_FILE: app/release.keystore
           KEYSTORE_PASSWORD: ${{ env.KEY_STORE_PASS }}
           KEY_ALIAS: ${{ env.KEY_ALIAS_VAL }}
           KEY_PASSWORD: ${{ env.KEY_PASS_VAL }}
         run: |
+          trap 'rm -f app/release.keystore' EXIT
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon
 
@@ -75,6 +83,7 @@ jobs:
         if: ${{ inputs.build_type == 'debug' }}
         working-directory: ./android
         run: |
+          trap 'rm -f app/release.keystore' EXIT
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
@@ -100,4 +109,4 @@ jobs:
         with:
           name: app-bundle-aab
           path: android/app/build/outputs/bundle/release/*.aab
-          if-no-files-found: warn
+          if-no-files-found: error
