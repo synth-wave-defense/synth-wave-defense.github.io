@@ -46,7 +46,7 @@ jobs:
       - name: 🔑 Подготовка релизного Keystore
         id: keystore_check
         run: |
-          KEY_PATH="android/app/release.keystore"
+          KEY_PATH="android/release.keystore"
           rm -f "$KEY_PATH"
           if [ -n "$KEY_B64" ]; then
             echo "$KEY_B64" | base64 -d > "$KEY_PATH"
@@ -70,12 +70,12 @@ jobs:
         if: ${{ inputs.build_type == 'release' && steps.keystore_check.outputs.has_keystore == 'true' }}
         working-directory: ./android
         env:
-          KEYSTORE_FILE: app/release.keystore
+          KEYSTORE_FILE: ../release.keystore
           KEYSTORE_PASSWORD: ${{ env.KEY_STORE_PASS }}
           KEY_ALIAS: ${{ env.KEY_ALIAS_VAL }}
           KEY_PASSWORD: ${{ env.KEY_PASS_VAL }}
         run: |
-          trap 'rm -f app/release.keystore' EXIT
+          trap 'rm -f release.keystore' EXIT
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon
 
@@ -83,7 +83,7 @@ jobs:
         if: ${{ inputs.build_type == 'debug' }}
         working-directory: ./android
         run: |
-          trap 'rm -f app/release.keystore' EXIT
+          trap 'rm -f release.keystore' EXIT
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
